@@ -121,6 +121,72 @@ export class JPerlinNoise {
 // =========================== / Perlin Noise ==============================
 
 // =========================== Simplex Noise ==============================
+const SIMPLEX = [
+  [0, 1, 2, 3],
+  [0, 1, 3, 2],
+  [0, 0, 0, 0],
+  [0, 2, 3, 1],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [1, 2, 3, 0],
+  [0, 2, 1, 3],
+  [0, 0, 0, 0],
+  [0, 3, 1, 2],
+  [0, 3, 2, 1],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [1, 3, 2, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [1, 2, 0, 3],
+  [0, 0, 0, 0],
+  [1, 3, 0, 2],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [2, 3, 0, 1],
+  [2, 3, 1, 0],
+  [1, 0, 2, 3],
+  [1, 0, 3, 2],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [2, 0, 3, 1],
+  [0, 0, 0, 0],
+  [2, 1, 3, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [2, 0, 1, 3],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [3, 0, 1, 2],
+  [3, 0, 2, 1],
+  [0, 0, 0, 0],
+  [3, 1, 2, 0],
+  [2, 1, 0, 3],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [3, 1, 0, 2],
+  [0, 0, 0, 0],
+  [3, 2, 0, 1],
+  [3, 2, 1, 0],
+];
 export class JSimplexNoise {
   constructor(rng) {
     this.rng = rng;
@@ -131,6 +197,7 @@ export class JSimplexNoise {
   initGradients() {
     this.grad2 = _createGradN(2);
     this.grad3 = _createGradN(3);
+    this.grad4 = _createGradN(4);
     const perm = [...new Array(256)].map((_, i) => i);
     shuffle(perm, this.rng);
     this.perm = perm;
@@ -233,14 +300,124 @@ export class JSimplexNoise {
 
     return 32 * nsum;
   }
-  noise2dFractal(pos, octaves = 4, persistance = 0.5, scale = 0.01) {
+  noise4d(pos) {
+    const F4 = (Math.sqrt(5) - 1) / 4; // skew factor
+    const G4 = (5.0 - Math.sqrt(5)) / 20; // unskew factor
+    const s = (pos[0] + pos[1] + pos[2] + pos[3]) * F4; // skew factor
+    const lpos0 = pos.map((x) => Math.floor(x + s)); // skewed origin
+
+    const t = (lpos0[0] + lpos0[1] + lpos0[2] + lpos0[3]) * G4; // unskew factor
+    const pos0 = jutils.subV(lpos0, [t, t, t, t]); // unskewed cell origin
+    const pos0f = jutils.subV(pos, pos0); // distance from cell origin
+
+    // simplex - 4D shape
+    const cs = [
+      pos0f[0] > pos0f[1] ? 32 : 1,
+      pos0f[0] > pos0f[2] ? 16 : 1,
+      pos0f[1] > pos0f[2] ? 8 : 1,
+      pos0f[0] > pos0f[3] ? 4 : 1,
+      pos0f[1] > pos0f[3] ? 2 : 1,
+      pos0f[2] > pos0f[3] ? 1 : 1,
+    ];
+    const c = cs.reduce((s, x) => s + x);
+
+    // second simplex corner
+    const lpos1 = [
+      SIMPLEX[c][0] >= 3 ? 1 : 0,
+      SIMPLEX[c][1] >= 3 ? 1 : 0,
+      SIMPLEX[c][2] >= 3 ? 1 : 0,
+      SIMPLEX[c][3] >= 3 ? 1 : 0,
+    ];
+    // third simplex corner
+    const lpos2 = [
+      SIMPLEX[c][0] >= 2 ? 1 : 0,
+      SIMPLEX[c][1] >= 2 ? 1 : 0,
+      SIMPLEX[c][2] >= 2 ? 1 : 0,
+      SIMPLEX[c][3] >= 2 ? 1 : 0,
+    ];
+    // fourth simplex corner
+    const lpos3 = [
+      SIMPLEX[c][0] >= 1 ? 1 : 0,
+      SIMPLEX[c][1] >= 1 ? 1 : 0,
+      SIMPLEX[c][2] >= 1 ? 1 : 0,
+      SIMPLEX[c][3] >= 1 ? 1 : 0,
+    ];
+    // fifth simplex corner has all coord offsets = 1
+    const lpos4 = [1, 1, 1, 1];
+
+    // offset for second corner
+    const pos1f = pos0f.map((_, i) => pos0f[i] - lpos1[i] + G4);
+    // offset for third corner
+    const pos2f = pos0f.map((_, i) => pos0f[i] - lpos2[i] + 2 * G4);
+    // offset for fourths corner
+    const pos3f = pos0f.map((_, i) => pos0f[i] - lpos3[i] + 3 * G4);
+    // offset for fifth corner
+    const pos4f = pos0f.map((_, i) => pos0f[i] - lpos4[i] + 4 * G4);
+
+    const lpos0i = lpos0.map((x) => x & 255);
+    const gis = [
+      perm[lpos0i[0] + perm[lpos0i[1] + perm[lpos0i[2] + perm[lpos0i[3]]]]] %
+        32,
+      perm[
+        lpos0i[0] +
+          lpos1[0] +
+          perm[
+            lpos0i[1] +
+              lpos1[1] +
+              perm[lpos0i[2] + lpos1[2] + perm[lpos0i[3] + lpos1[3]]]
+          ]
+      ] % 32,
+      perm[
+        lpos0i[0] +
+          lpos2[0] +
+          perm[
+            lpos0i[1] +
+              lpos2[1] +
+              perm[lpos0i[2] + lpos2[2] + perm[lpos0i[3] + lpos2[3]]]
+          ]
+      ] % 32,
+      perm[
+        lpos0i[0] +
+          lpos3[0] +
+          perm[
+            lpos0i[1] +
+              lpos3[1] +
+              perm[lpos0i[2] + lpos3[2] + perm[lpos0i[3] + lpos3[3]]]
+          ]
+      ] % 32,
+      perm[
+        lpos0i[0] +
+          lpos4[0] +
+          perm[
+            lpos0i[1] +
+              lpos4[1] +
+              perm[lpos0i[2] + lpos4[2] + perm[lpos0i[3] + lpos4[3]]]
+          ]
+      ] % 32,
+    ];
+
+    // contribution from 5 corners
+    const pos2fs = [pos0f, pos1f, pos2f, pos3f, pos4f];
+    const ts = pos2fs.map((posf) => 0.5 - jutils.dotV(posf, posf));
+    const ns = ts.map((ti, i) => {
+      if (ti < 0) {
+        return 0;
+      }
+      const tt = ti * ti;
+      return tt * tt * jutils.dotV(this.grad4[gs[i]], pos2fs[i]);
+    });
+    // sum and scale to cover [-1,1]
+    const res = 27 * ns.reduce((s, x) => s + x);
+    return res;
+  }
+  _noiseFractal(pos, octaves, persistance, scale, noiseFunc) {
     let total = 0;
     let amplitude = 1;
     let maxValue = 0;
 
     for (let i = 0; i < octaves; i++) {
       const spos = jutils.mulV(pos, [scale, scale]);
-      total += this.noise2d(spos) * amplitude;
+      total += noiseFunc(spos) * amplitude;
       maxValue += amplitude;
       amplitude *= persistance;
       scale *= 2;
@@ -248,19 +425,45 @@ export class JSimplexNoise {
 
     return total / maxValue;
   }
-  noise3dFractal(pos, octaves = 4, persistance = 0.5, scale = 0.01) {
-    let total = 0;
-    let amplitude = 1;
-    let maxValue = 0;
-    for (let i = 0; i < octaves; i++) {
-      const spos = jutils.mulV(pos, [scale, scale, scale]);
-      total += this.noise3d(spos) * amplitude;
-      maxValue += amplitude;
-      amplitude *= persistance;
-      scale *= 2;
-    }
+  noise2dFractal(pos, octaves = 4, persistance = 0.5, scale = 0.01) {
+    return this._noiseFractal(pos, octaves, persistance, scale, (p) =>
+      this.noise2d(p),
+    );
+    // let total = 0;
+    // let amplitude = 1;
+    // let maxValue = 0;
 
-    return total / maxValue;
+    // for (let i = 0; i < octaves; i++) {
+    //   const spos = jutils.mulV(pos, [scale, scale]);
+    //   total += this.noise2d(spos) * amplitude;
+    //   maxValue += amplitude;
+    //   amplitude *= persistance;
+    //   scale *= 2;
+    // }
+
+    // return total / maxValue;
+  }
+  noise3dFractal(pos, octaves = 4, persistance = 0.5, scale = 0.01) {
+    return this._noiseFractal(pos, octaves, persistance, scale, (p) =>
+      this.noise3d(p),
+    );
+    // let total = 0;
+    // let amplitude = 1;
+    // let maxValue = 0;
+    // for (let i = 0; i < octaves; i++) {
+    //   const spos = jutils.mulV(pos, [scale, scale, scale]);
+    //   total += this.noise3d(spos) * amplitude;
+    //   maxValue += amplitude;
+    //   amplitude *= persistance;
+    //   scale *= 2;
+    // }
+
+    // return total / maxValue;
+  }
+  noise4dFractal(pos, octaves = 4, persistance = 0.5, scale = 0.01) {
+    return this._noiseFractal(pos, octaves, persistance, scale, (p) =>
+      this.noise4d(p),
+    );
   }
 }
 
