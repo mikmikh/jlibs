@@ -393,6 +393,7 @@ export function jcombineLatest(...observables) {
         error: (err) => observer.error(err),
         complete: () => {
           emitted[index] = true;
+          completed[index] = true;
           if (completed.every((v) => v)) {
             observer.complete();
           }

@@ -41,10 +41,6 @@ export function normalizeV(lhs) {
 export function equalV(lhs, rhs) {
   return lhs.every((v, i) => Math.abs(lhs[i] - rhs[i]) < 1e-5);
 }
-// export function distToPlane(point, planePoint, planeNormal) {
-//   const toPoint = subV(point, planePoint);
-//   return dotV(toPoint, planeNormal);
-// }
 export function rotateV(dir, angle) {
   // cos -sin
   // sin  cos
@@ -380,7 +376,6 @@ export function matDet(mat) {
 }
 export function matInv(mat) {
   const det = matDet(mat);
-  console.log("det", det);
   if (Math.abs(det) < 1e-9) {
     return null;
   }
@@ -388,18 +383,148 @@ export function matInv(mat) {
   const minorMats = mat.map((row, ri) =>
     row.map((x, ci) => matMinor(mat, ri, ci)),
   );
-  console.log("minorMats", jdeepCopy(minorMats));
   const minors = minorMats.map((row, ri) =>
     row.map((minorMat) => matDet(minorMat)),
   );
-  console.log("minors", jdeepCopy(minors));
   const cofactorMat = minors.map((row, ri) =>
     row.map((x, ci) => ((ri + ci) % 2 === 0 ? 1 : -1) * x),
   );
-  console.log("cofactorMat", jdeepCopy(cofactorMat));
   const cofactorMatT = matT(cofactorMat);
-  console.log("cofactorMatT", jdeepCopy(cofactorMatT));
 
   const res = matMulS(cofactorMatT, 1 / det);
   return res;
+}
+
+export class Gauss {
+  /**
+   *
+   * @param {{k2v: {[key: string]: number}, b: number}[]} eqs
+   * @param {Set<number>} visitedEqIdxs
+   */
+  static _find_pivot(eqs, visitedEqIdxs) {
+    for (let eqIdx = 0; eqIdx < eqs.length; eqIdx++) {
+      if (visitedEqIdxs.has(eqIdx)) {
+        continue;
+      }
+      const eq = eqs[eqIdx];
+      for (const pkey of Object.keys(eq.k2v)) {
+        const value = eq.k2v[pkey];
+        if (Math.abs(value) < 1e-9) {
+          continue;
+        }
+        return { eqIdx, pkey };
+      }
+    }
+    return { eqIdx: null, pkey: null };
+  }
+  /**
+   *
+   * @param {{[key: string]: number}} key2value
+   */
+  static _pruneZeros(key2value) {
+    Object.entries(key2value).reduce((res, [key, value]) => {
+      if (Math.abs(value) > 1e-9) {
+        res[key] = value;
+      }
+      return res;
+    }, {});
+  }
+  /**
+   *
+   * @param {{k2v: {[key: string]: number}, b: number}[]} eqs
+   */
+  static _getSolution(eqs) {
+    const res = {};
+    eqs.forEach((eq) => {
+      const keys = Object.keys(eq.k2v);
+      if (!keys.length) {
+        return;
+      }
+      const key = keys[0];
+      res[key] = eq.b / eq.k2v[key];
+      keys.forEach((okey) => {
+        if (okey === key) {
+          return;
+        }
+        res[okey] = 0;
+      });
+    });
+    const noSol = eqs.some(
+      (eq) => !Object.keys(eq.k2v).length && Math.abs(eq.b) > 1e-9,
+    );
+    if (noSol) {
+      return { k2v: res, status: "NO_SOL" };
+    }
+    const infManySol = eqs.some((eq) => Object.keys(eq.k2v).length > 1);
+    if (infManySol) {
+      return { k2v: res, status: "INF_MANY_SOL" };
+    }
+    return { k2v: res, status: "ONE_SOL" };
+  }
+  /**
+   *
+   * @param {{k2v: {[key: string]: number}, b: number}[]} eqs
+   */
+  static solve(eqs) {
+    const visitedEqIdxs = new Set();
+    while (true) {
+      const { eqIdx, pkey } = Gauss._find_pivot(eqs, visitedEqIdxs);
+      if (eqIdx === null) {
+        break;
+      }
+      visitedEqIdxs.add(eqIdx);
+      const peq = eqs[eqIdx];
+      const coef = peq.k2v[pkey];
+      peq.k2v = Object.entries(peq.k2v).reduce((res, [key, value]) => {
+        res[key] = value / coef;
+        return res;
+      }, {});
+      peq.b /= coef;
+      eqs.forEach((oeq, ei) => {
+        if (
+          ei === eqIdx ||
+          !(pkey in oeq.k2v) ||
+          Math.abs(oeq.k2v[pkey]) < 1e-9
+        ) {
+          return;
+        }
+        const factor = oeq.k2v[pkey];
+        Object.entries(peq.k2v).forEach(([pk, pv]) => {
+          if (!(pk in oeq.k2v)) {
+            oeq.k2v[pk] = 0;
+          }
+          oeq.k2v[pk] -= pv * factor;
+        });
+        oeq.b -= peq.b * factor;
+        oeq.k2v = Gauss._pruneZeros(oeq.k2v);
+      });
+    }
+    const res = Gauss._getSolution(eqs);
+    return res;
+  }
+}
+
+export class ZFunc {
+  constructor() {
+    this.s = [];
+    this.z = [];
+    this.b = 1;
+  }
+  add(c) {
+    this.s.push(c);
+    this.z.push(0);
+    this.z[0]++;
+    for (let i = this.b; i < this.s.length; i++) {
+      if (this.s[i + this.z[i]] === this.s[this.z[i]]) {
+        this.z[i]++;
+        break;
+      }
+      this.b = i + 1;
+    }
+  }
+
+  get(i) {
+    const idx = i % this.b;
+    return Math.min(this.z[idx], this.s.length - i);
+  }
 }
