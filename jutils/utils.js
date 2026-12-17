@@ -422,7 +422,7 @@ export class Gauss {
    * @param {{[key: string]: number}} key2value
    */
   static _pruneZeros(key2value) {
-    Object.entries(key2value).reduce((res, [key, value]) => {
+    return Object.entries(key2value).reduce((res, [key, value]) => {
       if (Math.abs(value) > 1e-9) {
         res[key] = value;
       }
