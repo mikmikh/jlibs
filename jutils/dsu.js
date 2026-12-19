@@ -6,7 +6,7 @@ export class DSU {
   }
   find(lhs) {
     if (lhs !== this.parent[lhs]) {
-      this.parent[lhs] = this.find(lhs);
+      this.parent[lhs] = this.find(this.parent[lhs]);
     }
     return this.parent[lhs];
   }
