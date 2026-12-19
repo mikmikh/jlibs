@@ -10,19 +10,20 @@ export class DSU {
     }
     return this.parent[lhs];
   }
-  union(lhs,rhs) {
+  union(lhs, rhs) {
     lhs = this.find(lhs);
     rhs = this.find(rhs);
     if (lhs === rhs) {
-        return;
+      return false;
     }
     if (this.rank[lhs] < this.rank[rhs]) {
-        this.parent[lhs] = rhs;
+      this.parent[lhs] = rhs;
     } else if (this.rank[lhs] > this.rank[rhs]) {
-        this.parent[rhs] = lhs;
+      this.parent[rhs] = lhs;
     } else {
-        this.parent[rhs] = lhs;
-        this.rank[lhs]++;
+      this.parent[rhs] = lhs;
+      this.rank[lhs]++;
     }
+    return true;
   }
 }
