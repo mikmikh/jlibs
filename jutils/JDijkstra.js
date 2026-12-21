@@ -17,6 +17,8 @@ export function dijkstra(start, graph) {
       if (alt < dists[v]) {
         dists[v] = alt;
         prev[v] = u;
+        heap.remove(v);
+        heap.push(v);
       }
     });
   }
