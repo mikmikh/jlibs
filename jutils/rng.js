@@ -199,8 +199,8 @@ export class JSimplexNoise {
     this.grad3 = _createGradN(3);
     this.grad4 = _createGradN(4);
     const perm = [...new Array(256)].map((_, i) => i);
-    shuffle(perm, this.rng);
-    this.perm = perm;
+    this.perm = [...perm, ...perm];
+    shuffle(this.perm, this.rng);
   }
   noise2d(pos) {
     const F2 = 0.5 * (Math.sqrt(3) - 1);
@@ -356,42 +356,44 @@ export class JSimplexNoise {
 
     const lpos0i = lpos0.map((x) => x & 255);
     const gis = [
-      perm[lpos0i[0] + perm[lpos0i[1] + perm[lpos0i[2] + perm[lpos0i[3]]]]] %
-        32,
-      perm[
+      this.perm[
+        lpos0i[0] +
+          this.perm[lpos0i[1] + this.perm[lpos0i[2] + this.perm[lpos0i[3]]]]
+      ] % 32,
+      this.perm[
         lpos0i[0] +
           lpos1[0] +
-          perm[
+          this.perm[
             lpos0i[1] +
               lpos1[1] +
-              perm[lpos0i[2] + lpos1[2] + perm[lpos0i[3] + lpos1[3]]]
+              this.perm[lpos0i[2] + lpos1[2] + this.perm[lpos0i[3] + lpos1[3]]]
           ]
       ] % 32,
-      perm[
+      this.perm[
         lpos0i[0] +
           lpos2[0] +
-          perm[
+          this.perm[
             lpos0i[1] +
               lpos2[1] +
-              perm[lpos0i[2] + lpos2[2] + perm[lpos0i[3] + lpos2[3]]]
+              this.perm[lpos0i[2] + lpos2[2] + this.perm[lpos0i[3] + lpos2[3]]]
           ]
       ] % 32,
-      perm[
+      this.perm[
         lpos0i[0] +
           lpos3[0] +
-          perm[
+          this.perm[
             lpos0i[1] +
               lpos3[1] +
-              perm[lpos0i[2] + lpos3[2] + perm[lpos0i[3] + lpos3[3]]]
+              this.perm[lpos0i[2] + lpos3[2] + this.perm[lpos0i[3] + lpos3[3]]]
           ]
       ] % 32,
-      perm[
+      this.perm[
         lpos0i[0] +
           lpos4[0] +
-          perm[
+          this.perm[
             lpos0i[1] +
               lpos4[1] +
-              perm[lpos0i[2] + lpos4[2] + perm[lpos0i[3] + lpos4[3]]]
+              this.perm[lpos0i[2] + lpos4[2] + this.perm[lpos0i[3] + lpos4[3]]]
           ]
       ] % 32,
     ];
@@ -404,7 +406,7 @@ export class JSimplexNoise {
         return 0;
       }
       const tt = ti * ti;
-      return tt * tt * jutils.dotV(this.grad4[gs[i]], pos2fs[i]);
+      return tt * tt * jutils.dotV(this.grad4[gis[i]], pos2fs[i]);
     });
     // sum and scale to cover [-1,1]
     const res = 27 * ns.reduce((s, x) => s + x);
@@ -416,7 +418,7 @@ export class JSimplexNoise {
     let maxValue = 0;
 
     for (let i = 0; i < octaves; i++) {
-      const spos = jutils.mulV(pos, [scale, scale]);
+      const spos = jutils.mulS(pos, scale);
       total += noiseFunc(spos) * amplitude;
       maxValue += amplitude;
       amplitude *= persistance;
